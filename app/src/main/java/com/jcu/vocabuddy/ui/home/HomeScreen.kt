@@ -69,8 +69,10 @@ fun HomeScreen(
                 when {
                     uiState.isLoading -> LoadingIndicator()
                     uiState.isQueueEmpty -> EmptyState(
-                        title = "You've learned every word!",
-                        subtitle = "Head to Learning to explore more topics."
+                        title = "You're all caught up!",
+                        subtitle = "Words you've learned take a 30-day break before " +
+                            "coming back for review. Head to Learning to explore more " +
+                            "topics, or reset your progress in Settings to see words sooner."
                     )
                     else -> SwipeableWordCard(
                         word = uiState.currentWord,
@@ -83,34 +85,26 @@ fun HomeScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                Button(
-                    enabled = !uiState.isQueueEmpty,
-                    onClick = viewModel::onStillLearning,
-                    modifier = Modifier.semantics { contentDescription = "Still learning this word" }
+            if (!uiState.isQueueEmpty) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = null)
-                    Text(text = "  Still learning")
+                    Button(
+                        onClick = viewModel::onStillLearning,
+                        modifier = Modifier.semantics { contentDescription = "Still learning this word" }
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = null)
+                        Text(text = "  Still learning")
+                    }
+                    Button(
+                        onClick = viewModel::onGotIt,
+                        modifier = Modifier.semantics { contentDescription = "Got it, mark word as learned" }
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = null)
+                        Text(text = "  Got it")
+                    }
                 }
-                Button(
-                    enabled = !uiState.isQueueEmpty,
-                    onClick = viewModel::onGotIt,
-                    modifier = Modifier.semantics { contentDescription = "Got it, mark word as learned" }
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null)
-                    Text(text = "  Got it")
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(onClick = onNavigateToLearning) { Text("Start learning") }
-                OutlinedButton(onClick = onNavigateToStatistics) { Text("View statistics") }
             }
         }
     }

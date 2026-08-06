@@ -23,5 +23,6 @@ data class WordProgressEntity(
     val isLearned: Boolean = false,
     val timesShown: Int = 0,
     val timesCorrect: Int = 0,
-    val lastReviewedAt: Long? = null
+    val lastReviewedAt: Long? = null,
+    val nextReviewAt: Long? = null
 )

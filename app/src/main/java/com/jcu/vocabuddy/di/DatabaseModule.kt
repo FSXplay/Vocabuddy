@@ -38,6 +38,9 @@ object DatabaseModule {
     ): VocabuddyDatabase =
         Room.databaseBuilder(context, VocabuddyDatabase::class.java, VocabuddyDatabase.DATABASE_NAME)
             .addCallback(DatabaseCallback(applicationScope, databaseProvider))
+            // TODO: replace with a real Migration before release; safe pre-release since
+            // there's no user data yet and progress is already user-resettable.
+            .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
     @Provides

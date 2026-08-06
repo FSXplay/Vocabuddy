@@ -10,6 +10,9 @@ data class SeedTopic(
     val words: List<SeedWord>
 )
 
+/** A word with no topic yet — gets assigned to the topic matching [tag] the first time it's swiped. */
+data class UnassignedSeedWord(val term: String, val fallbackExample: String, val tag: String)
+
 object SeedData {
     val topics = listOf(
         SeedTopic(
@@ -112,5 +115,18 @@ object SeedData {
                 SeedWord("hobby", "Painting has become her favourite hobby.")
             )
         )
+    )
+
+    val unassignedWords = listOf(
+        UnassignedSeedWord("stopover", "We had a short stopover before the connecting flight.", "travel"),
+        UnassignedSeedWord("expedition", "The team planned a two-week expedition into the mountains.", "travel"),
+        UnassignedSeedWord("condiment", "Ketchup is a popular condiment in many countries.", "food"),
+        UnassignedSeedWord("leftover", "We ate the leftover pasta for lunch.", "food"),
+        UnassignedSeedWord("freelancer", "She works as a freelancer designing logos.", "business"),
+        UnassignedSeedWord("quota", "The sales team met its quota for the month.", "business"),
+        UnassignedSeedWord("circuit", "The engineer traced a fault in the circuit.", "science"),
+        UnassignedSeedWord("genome", "Scientists mapped the entire human genome.", "science"),
+        UnassignedSeedWord("houseplant", "She waters her houseplant every morning.", "everyday"),
+        UnassignedSeedWord("reminder", "I set a reminder to call the dentist.", "everyday")
     )
 }

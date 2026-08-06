@@ -1,20 +1,22 @@
 package com.jcu.vocabuddy.data.repository.fakes
 
 import com.jcu.vocabuddy.data.local.dao.DailyStatDao
+import com.jcu.vocabuddy.data.local.dao.TopicDao
 import com.jcu.vocabuddy.data.local.dao.WordDao
 import com.jcu.vocabuddy.data.local.dao.WordDefinitionCacheDao
 import com.jcu.vocabuddy.data.local.dao.WordProgressDao
 import com.jcu.vocabuddy.data.local.entity.DailyStatEntity
+import com.jcu.vocabuddy.data.local.entity.TopicEntity
 import com.jcu.vocabuddy.data.local.entity.WordDefinitionCacheEntity
 import com.jcu.vocabuddy.data.local.entity.WordEntity
 import com.jcu.vocabuddy.data.local.entity.WordProgressEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-/** In-memory [WordDao] double. [isLearned] mimics the join against word_progress the real query performs. */
+/** In-memory [WordDao] double. [progress] mimics the join against word_progress the real query performs. */
 class FakeWordDao(
     private val words: MutableList<WordEntity>,
-    private val isLearned: (Long) -> Boolean
+    private val progress: Map<Long, WordProgressEntity>
 ) : WordDao {
     private var nextId = (words.maxOfOrNull { it.id } ?: 0) + 1
 
@@ -28,16 +30,43 @@ class FakeWordDao(
         return ids
     }
 
-    override suspend fun getRandomUnlearnedWords(limit: Int): List<WordEntity> =
-        words.filter { !isLearned(it.id) }.take(limit)
+    private fun isDue(wordId: Long, now: Long): Boolean {
+        val p = progress[wordId] ?: return true
+        return !p.isLearned || (p.nextReviewAt != null && p.nextReviewAt <= now)
+    }
 
-    override suspend fun getUnlearnedWordsForTopic(topicId: Long, limit: Int): List<WordEntity> =
-        words.filter { it.topicId == topicId && !isLearned(it.id) }.take(limit)
+    override suspend fun getRandomUnlearnedWords(now: Long, limit: Int): List<WordEntity> =
+        words.filter { isDue(it.id, now) }.take(limit)
+
+    override suspend fun getUnlearnedWordsForTopic(topicId: Long, now: Long, limit: Int): List<WordEntity> =
+        words.filter { it.topicId == topicId && isDue(it.id, now) }.take(limit)
 
     override suspend fun getWordsForTopic(topicId: Long): List<WordEntity> =
         words.filter { it.topicId == topicId }
 
     override suspend fun countWords(): Int = words.size
+
+    override suspend fun assignTopic(wordId: Long, topicId: Long) {
+        val index = words.indexOfFirst { it.id == wordId }
+        if (index != -1) words[index] = words[index].copy(topicId = topicId)
+    }
+}
+
+class FakeTopicDao(
+    private val topics: MutableList<TopicEntity> = mutableListOf()
+) : TopicDao {
+    override suspend fun insertAll(topics: List<TopicEntity>): List<Long> {
+        this.topics.addAll(topics)
+        return topics.map { it.id }
+    }
+
+    override fun observeTopics(): Flow<List<TopicEntity>> = flowOf(topics.sortedBy { it.name })
+
+    override suspend fun getTopicById(topicId: Long): TopicEntity? = topics.find { it.id == topicId }
+
+    override suspend fun getTopicBySlug(slug: String): TopicEntity? = topics.find { it.slug == slug }
+
+    override suspend fun countTopics(): Int = topics.size
 }
 
 class FakeWordProgressDao(
@@ -67,7 +96,7 @@ class FakeWordProgressDao(
 
     override suspend fun resetAllProgress() {
         progress.replaceAll { _, value ->
-            value.copy(isLearned = false, timesShown = 0, timesCorrect = 0, lastReviewedAt = null)
+            value.copy(isLearned = false, timesShown = 0, timesCorrect = 0, lastReviewedAt = null, nextReviewAt = null)
         }
     }
 }

@@ -59,9 +59,9 @@ class HomeViewModel @Inject constructor(
         val word = _uiState.value.currentWord ?: return
         viewModelScope.launch {
             if (markAsLearned) {
-                wordRepository.markWordLearned(word.id)
+                wordRepository.markWordLearned(word)
             } else {
-                wordRepository.markWordStillLearning(word.id)
+                wordRepository.markWordStillLearning(word)
             }
             val remaining = _uiState.value.queue.drop(1)
             if (remaining.isEmpty()) {

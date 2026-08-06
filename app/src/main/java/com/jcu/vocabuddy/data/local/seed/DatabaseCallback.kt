@@ -39,10 +39,27 @@ class DatabaseCallback(
 
             val wordIds = wordDao.insertAll(
                 seedTopic.words.map { seedWord ->
-                    WordEntity(topicId = topicId, term = seedWord.term, fallbackExample = seedWord.fallbackExample)
+                    WordEntity(
+                        topicId = topicId,
+                        term = seedWord.term,
+                        fallbackExample = seedWord.fallbackExample,
+                        tag = seedTopic.slug
+                    )
                 }
             )
             progressDao.insertAll(wordIds.map { wordId -> WordProgressEntity(wordId = wordId) })
         }
+
+        val unassignedIds = wordDao.insertAll(
+            SeedData.unassignedWords.map { seedWord ->
+                WordEntity(
+                    topicId = null,
+                    term = seedWord.term,
+                    fallbackExample = seedWord.fallbackExample,
+                    tag = seedWord.tag
+                )
+            }
+        )
+        progressDao.insertAll(unassignedIds.map { wordId -> WordProgressEntity(wordId = wordId) })
     }
 }

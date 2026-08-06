@@ -18,6 +18,9 @@ interface TopicDao {
     @Query("SELECT * FROM topics WHERE id = :topicId")
     suspend fun getTopicById(topicId: Long): TopicEntity?
 
+    @Query("SELECT * FROM topics WHERE slug = :slug")
+    suspend fun getTopicBySlug(slug: String): TopicEntity?
+
     @Query("SELECT COUNT(*) FROM topics")
     suspend fun countTopics(): Int
 }

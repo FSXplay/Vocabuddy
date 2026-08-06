@@ -43,7 +43,7 @@ class SettingsViewModelTest {
         val statsRepository = FakeStatsRepository()
         val preferencesRepository = FakePreferencesRepository()
 
-        wordRepository.markWordLearned(1)
+        wordRepository.markWordLearned(words[0])
         val viewModel = SettingsViewModel(preferencesRepository, wordRepository, statsRepository)
         advanceUntilIdle()
 

@@ -80,9 +80,9 @@ class FlashcardSessionViewModel @Inject constructor(
         val word = _uiState.value.currentWord ?: return
         viewModelScope.launch {
             if (correct) {
-                wordRepository.markWordLearned(word.id)
+                wordRepository.markWordLearned(word)
             } else {
-                wordRepository.markWordStillLearning(word.id)
+                wordRepository.markWordStillLearning(word)
             }
 
             val nextIndex = _uiState.value.currentIndex + 1

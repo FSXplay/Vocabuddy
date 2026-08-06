@@ -53,14 +53,16 @@ class FakeWordRepository(
         return flowOf(progress)
     }
 
-    override suspend fun markWordLearned(wordId: Long) {
-        learned[wordId] = true
-        markedLearned.add(wordId)
+    override suspend fun markWordLearned(word: WordEntity) {
+        learned[word.id] = true
+        markedLearned.add(word.id)
         learnedCountFlow.value = learned.values.count { it }
     }
 
-    override suspend fun markWordStillLearning(wordId: Long) {
-        markedStillLearning.add(wordId)
+    override suspend fun markWordStillLearning(word: WordEntity) {
+        markedStillLearning.add(word.id)
+        learned[word.id] = false
+        learnedCountFlow.value = learned.values.count { it }
     }
 
     override suspend fun getDefinition(word: WordEntity): NetworkResult<WordDefinitionCacheEntity> = definitionResult

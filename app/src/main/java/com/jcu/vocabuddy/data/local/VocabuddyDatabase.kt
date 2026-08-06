@@ -24,7 +24,7 @@ import com.jcu.vocabuddy.data.local.entity.WordProgressEntity
         StudySessionEntity::class,
         DailyStatEntity::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = true
 )
 abstract class VocabuddyDatabase : RoomDatabase() {

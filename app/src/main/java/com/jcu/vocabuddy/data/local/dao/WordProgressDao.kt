@@ -48,7 +48,7 @@ interface WordProgressDao {
 
     @Query(
         """
-        UPDATE word_progress SET isLearned = 0, timesShown = 0, timesCorrect = 0, lastReviewedAt = NULL
+        UPDATE word_progress SET isLearned = 0, timesShown = 0, timesCorrect = 0, lastReviewedAt = NULL, nextReviewAt = NULL
         """
     )
     suspend fun resetAllProgress()

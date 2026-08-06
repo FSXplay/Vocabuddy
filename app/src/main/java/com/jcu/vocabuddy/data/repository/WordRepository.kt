@@ -3,6 +3,7 @@ package com.jcu.vocabuddy.data.repository
 import androidx.room.withTransaction
 import com.jcu.vocabuddy.data.local.VocabuddyDatabase
 import com.jcu.vocabuddy.data.local.dao.DailyStatDao
+import com.jcu.vocabuddy.data.local.dao.TopicDao
 import com.jcu.vocabuddy.data.local.dao.WordDao
 import com.jcu.vocabuddy.data.local.dao.WordDefinitionCacheDao
 import com.jcu.vocabuddy.data.local.dao.WordProgressDao
@@ -23,6 +24,8 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val DORMANT_INTERVAL_MS = 30L * 24 * 60 * 60 * 1000
+
 interface WordRepository {
     suspend fun getRandomUnlearnedWords(limit: Int): List<WordEntity>
     suspend fun getUnlearnedWordsForTopic(topicId: Long, limit: Int): List<WordEntity>
@@ -31,8 +34,8 @@ interface WordRepository {
     fun observeLearnedCountForTopic(topicId: Long): Flow<Int>
     fun observeTotalCountForTopic(topicId: Long): Flow<Int>
     fun observeProgressForTopics(topics: List<TopicEntity>): Flow<List<TopicProgress>>
-    suspend fun markWordLearned(wordId: Long)
-    suspend fun markWordStillLearning(wordId: Long)
+    suspend fun markWordLearned(word: WordEntity)
+    suspend fun markWordStillLearning(word: WordEntity)
     suspend fun getDefinition(word: WordEntity): NetworkResult<WordDefinitionCacheEntity>
     suspend fun prefetchDefinitions(words: List<WordEntity>)
     suspend fun resetAllProgress()
@@ -42,16 +45,17 @@ interface WordRepository {
 class WordRepositoryImpl @Inject constructor(
     private val database: VocabuddyDatabase,
     private val wordDao: WordDao,
+    private val topicDao: TopicDao,
     private val wordProgressDao: WordProgressDao,
     private val cacheDao: WordDefinitionCacheDao,
     private val dailyStatDao: DailyStatDao,
     private val apiService: DictionaryApiService
 ) : WordRepository {
     override suspend fun getRandomUnlearnedWords(limit: Int): List<WordEntity> =
-        wordDao.getRandomUnlearnedWords(limit)
+        wordDao.getRandomUnlearnedWords(now = System.currentTimeMillis(), limit = limit)
 
     override suspend fun getUnlearnedWordsForTopic(topicId: Long, limit: Int): List<WordEntity> =
-        wordDao.getUnlearnedWordsForTopic(topicId, limit)
+        wordDao.getUnlearnedWordsForTopic(topicId, now = System.currentTimeMillis(), limit = limit)
 
     override fun observeLearnedCount(): Flow<Int> = wordProgressDao.observeLearnedCount()
 
@@ -84,31 +88,46 @@ class WordRepositoryImpl @Inject constructor(
         ) { it.toList() }
     }
 
-    /** Marks a word learned and bumps today's daily aggregate atomically. */
-    override suspend fun markWordLearned(wordId: Long) {
+    /** Marks a word learned, schedules it to resurface in 30 days, and bumps today's daily aggregate atomically. */
+    override suspend fun markWordLearned(word: WordEntity) {
         database.withTransaction {
-            val existing = wordProgressDao.getForWord(wordId) ?: return@withTransaction
+            assignTopicIfUnassigned(word)
+            val existing = wordProgressDao.getForWord(word.id) ?: return@withTransaction
+            val now = System.currentTimeMillis()
             wordProgressDao.update(
                 existing.copy(
                     isLearned = true,
                     timesShown = existing.timesShown + 1,
                     timesCorrect = existing.timesCorrect + 1,
-                    lastReviewedAt = System.currentTimeMillis()
+                    lastReviewedAt = now,
+                    nextReviewAt = now + DORMANT_INTERVAL_MS
                 )
             )
             dailyStatDao.incrementWordsLearned(DateUtils.today())
         }
     }
 
-    /** Word stays in the unlearned pool but review metadata is updated. */
-    override suspend fun markWordStillLearning(wordId: Long) {
-        val existing = wordProgressDao.getForWord(wordId) ?: return
-        wordProgressDao.update(
-            existing.copy(
-                timesShown = existing.timesShown + 1,
-                lastReviewedAt = System.currentTimeMillis()
+    /** Word stays (or re-enters, if it had resurfaced from dormancy) the unlearned pool. */
+    override suspend fun markWordStillLearning(word: WordEntity) {
+        database.withTransaction {
+            assignTopicIfUnassigned(word)
+            val existing = wordProgressDao.getForWord(word.id) ?: return@withTransaction
+            wordProgressDao.update(
+                existing.copy(
+                    isLearned = false,
+                    timesShown = existing.timesShown + 1,
+                    lastReviewedAt = System.currentTimeMillis(),
+                    nextReviewAt = null
+                )
             )
-        )
+        }
+    }
+
+    /** Resolves a not-yet-assigned word's tag to a topic slug and assigns it, if a match exists. */
+    private suspend fun assignTopicIfUnassigned(word: WordEntity) {
+        if (word.topicId != null) return
+        val topic = topicDao.getTopicBySlug(word.tag) ?: return
+        wordDao.assignTopic(word.id, topic.id)
     }
 
     /** Cache-aside: returns the cached definition if present, otherwise fetches and stores it. */
