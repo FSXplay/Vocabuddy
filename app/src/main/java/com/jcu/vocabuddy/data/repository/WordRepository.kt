@@ -1,0 +1,139 @@
+package com.jcu.vocabuddy.data.repository
+
+import androidx.room.withTransaction
+import com.jcu.vocabuddy.data.local.VocabuddyDatabase
+import com.jcu.vocabuddy.data.local.dao.DailyStatDao
+import com.jcu.vocabuddy.data.local.dao.WordDao
+import com.jcu.vocabuddy.data.local.dao.WordDefinitionCacheDao
+import com.jcu.vocabuddy.data.local.dao.WordProgressDao
+import com.jcu.vocabuddy.data.local.entity.TopicEntity
+import com.jcu.vocabuddy.data.local.entity.WordDefinitionCacheEntity
+import com.jcu.vocabuddy.data.local.entity.WordEntity
+import com.jcu.vocabuddy.data.remote.DictionaryApiService
+import com.jcu.vocabuddy.data.remote.DictionaryDtoMapper
+import com.jcu.vocabuddy.data.remote.NetworkResult
+import com.jcu.vocabuddy.util.DateUtils
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import retrofit2.HttpException
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+interface WordRepository {
+    suspend fun getRandomUnlearnedWords(limit: Int): List<WordEntity>
+    suspend fun getUnlearnedWordsForTopic(topicId: Long, limit: Int): List<WordEntity>
+    fun observeLearnedCount(): Flow<Int>
+    fun observeTotalCount(): Flow<Int>
+    fun observeLearnedCountForTopic(topicId: Long): Flow<Int>
+    fun observeTotalCountForTopic(topicId: Long): Flow<Int>
+    fun observeProgressForTopics(topics: List<TopicEntity>): Flow<List<TopicProgress>>
+    suspend fun markWordLearned(wordId: Long)
+    suspend fun markWordStillLearning(wordId: Long)
+    suspend fun getDefinition(word: WordEntity): NetworkResult<WordDefinitionCacheEntity>
+    suspend fun prefetchDefinitions(words: List<WordEntity>)
+    suspend fun resetAllProgress()
+}
+
+@Singleton
+class WordRepositoryImpl @Inject constructor(
+    private val database: VocabuddyDatabase,
+    private val wordDao: WordDao,
+    private val wordProgressDao: WordProgressDao,
+    private val cacheDao: WordDefinitionCacheDao,
+    private val dailyStatDao: DailyStatDao,
+    private val apiService: DictionaryApiService
+) : WordRepository {
+    override suspend fun getRandomUnlearnedWords(limit: Int): List<WordEntity> =
+        wordDao.getRandomUnlearnedWords(limit)
+
+    override suspend fun getUnlearnedWordsForTopic(topicId: Long, limit: Int): List<WordEntity> =
+        wordDao.getUnlearnedWordsForTopic(topicId, limit)
+
+    override fun observeLearnedCount(): Flow<Int> = wordProgressDao.observeLearnedCount()
+
+    override fun observeTotalCount(): Flow<Int> = wordProgressDao.observeTotalCount()
+
+    override fun observeLearnedCountForTopic(topicId: Long): Flow<Int> =
+        wordProgressDao.observeLearnedCountForTopic(topicId)
+
+    override fun observeTotalCountForTopic(topicId: Long): Flow<Int> =
+        wordProgressDao.observeTotalCountForTopic(topicId)
+
+    /** Reactive learned/total word counts per topic, used by both the topic list and Statistics screen. */
+    override fun observeProgressForTopics(topics: List<TopicEntity>): Flow<List<TopicProgress>> {
+        if (topics.isEmpty()) return flowOf(emptyList())
+        return combine(
+            topics.map { topic ->
+                combine(
+                    observeLearnedCountForTopic(topic.id),
+                    observeTotalCountForTopic(topic.id)
+                ) { learned, total ->
+                    TopicProgress(
+                        topicId = topic.id,
+                        name = topic.name,
+                        description = topic.description,
+                        learnedCount = learned,
+                        totalCount = total
+                    )
+                }
+            }
+        ) { it.toList() }
+    }
+
+    /** Marks a word learned and bumps today's daily aggregate atomically. */
+    override suspend fun markWordLearned(wordId: Long) {
+        database.withTransaction {
+            val existing = wordProgressDao.getForWord(wordId) ?: return@withTransaction
+            wordProgressDao.update(
+                existing.copy(
+                    isLearned = true,
+                    timesShown = existing.timesShown + 1,
+                    timesCorrect = existing.timesCorrect + 1,
+                    lastReviewedAt = System.currentTimeMillis()
+                )
+            )
+            dailyStatDao.incrementWordsLearned(DateUtils.today())
+        }
+    }
+
+    /** Word stays in the unlearned pool but review metadata is updated. */
+    override suspend fun markWordStillLearning(wordId: Long) {
+        val existing = wordProgressDao.getForWord(wordId) ?: return
+        wordProgressDao.update(
+            existing.copy(
+                timesShown = existing.timesShown + 1,
+                lastReviewedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    /** Cache-aside: returns the cached definition if present, otherwise fetches and stores it. */
+    override suspend fun getDefinition(word: WordEntity): NetworkResult<WordDefinitionCacheEntity> {
+        cacheDao.getForWord(word.id)?.let { return NetworkResult.Success(it) }
+
+        return try {
+            val response = apiService.getDefinition(word.term)
+            val entity = DictionaryDtoMapper.toCacheEntity(word.id, response, System.currentTimeMillis())
+                ?: return NetworkResult.Error("No definition found for \"${word.term}\"")
+            cacheDao.upsert(entity)
+            NetworkResult.Success(entity)
+        } catch (e: IOException) {
+            NetworkResult.Error(e.message ?: "No internet connection")
+        } catch (e: HttpException) {
+            NetworkResult.Error(e.message ?: "Server error")
+        }
+    }
+
+    /** Fetches definitions for a batch of words in parallel, skipping already-cached ones. */
+    override suspend fun prefetchDefinitions(words: List<WordEntity>) = coroutineScope {
+        words.map { word -> async { getDefinition(word) } }.forEach { it.await() }
+    }
+
+    override suspend fun resetAllProgress() {
+        wordProgressDao.resetAllProgress()
+    }
+}

@@ -1,0 +1,112 @@
+package com.jcu.vocabuddy.data.repository.fakes
+
+import com.jcu.vocabuddy.data.local.dao.DailyStatDao
+import com.jcu.vocabuddy.data.local.dao.WordDao
+import com.jcu.vocabuddy.data.local.dao.WordDefinitionCacheDao
+import com.jcu.vocabuddy.data.local.dao.WordProgressDao
+import com.jcu.vocabuddy.data.local.entity.DailyStatEntity
+import com.jcu.vocabuddy.data.local.entity.WordDefinitionCacheEntity
+import com.jcu.vocabuddy.data.local.entity.WordEntity
+import com.jcu.vocabuddy.data.local.entity.WordProgressEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+
+/** In-memory [WordDao] double. [isLearned] mimics the join against word_progress the real query performs. */
+class FakeWordDao(
+    private val words: MutableList<WordEntity>,
+    private val isLearned: (Long) -> Boolean
+) : WordDao {
+    private var nextId = (words.maxOfOrNull { it.id } ?: 0) + 1
+
+    override suspend fun insertAll(words: List<WordEntity>): List<Long> {
+        val ids = mutableListOf<Long>()
+        words.forEach { word ->
+            val withId = word.copy(id = nextId++)
+            this.words.add(withId)
+            ids.add(withId.id)
+        }
+        return ids
+    }
+
+    override suspend fun getRandomUnlearnedWords(limit: Int): List<WordEntity> =
+        words.filter { !isLearned(it.id) }.take(limit)
+
+    override suspend fun getUnlearnedWordsForTopic(topicId: Long, limit: Int): List<WordEntity> =
+        words.filter { it.topicId == topicId && !isLearned(it.id) }.take(limit)
+
+    override suspend fun getWordsForTopic(topicId: Long): List<WordEntity> =
+        words.filter { it.topicId == topicId }
+
+    override suspend fun countWords(): Int = words.size
+}
+
+class FakeWordProgressDao(
+    private val progress: MutableMap<Long, WordProgressEntity>
+) : WordProgressDao {
+    override suspend fun insertAll(progress: List<WordProgressEntity>) {
+        progress.forEach { this.progress.putIfAbsent(it.wordId, it) }
+    }
+
+    override suspend fun update(progress: WordProgressEntity) {
+        this.progress[progress.wordId] = progress
+    }
+
+    override suspend fun getForWord(wordId: Long): WordProgressEntity? = progress[wordId]
+
+    override fun observeLearnedCount(): Flow<Int> = flowOf(progress.values.count { it.isLearned })
+
+    override fun observeTotalCount(): Flow<Int> = flowOf(progress.size)
+
+    override fun observeLearnedCountForTopic(topicId: Long): Flow<Int> = flowOf(0)
+
+    override fun observeTotalCountForTopic(topicId: Long): Flow<Int> = flowOf(0)
+
+    override suspend fun clearAll() {
+        progress.clear()
+    }
+
+    override suspend fun resetAllProgress() {
+        progress.replaceAll { _, value ->
+            value.copy(isLearned = false, timesShown = 0, timesCorrect = 0, lastReviewedAt = null)
+        }
+    }
+}
+
+class FakeWordDefinitionCacheDao(
+    private val cache: MutableMap<Long, WordDefinitionCacheEntity> = mutableMapOf()
+) : WordDefinitionCacheDao {
+    override suspend fun upsert(cache: WordDefinitionCacheEntity) {
+        this.cache[cache.wordId] = cache
+    }
+
+    override suspend fun getForWord(wordId: Long): WordDefinitionCacheEntity? = cache[wordId]
+
+    override suspend fun getForWords(wordIds: List<Long>): List<WordDefinitionCacheEntity> =
+        wordIds.mapNotNull { cache[it] }
+}
+
+class FakeDailyStatDao(
+    private val stats: MutableMap<String, DailyStatEntity> = mutableMapOf()
+) : DailyStatDao {
+    override suspend fun getForDate(date: String): DailyStatEntity? = stats[date]
+
+    override suspend fun incrementWordsLearned(date: String) {
+        val existing = stats[date] ?: DailyStatEntity(date)
+        stats[date] = existing.copy(wordsLearnedCount = existing.wordsLearnedCount + 1)
+    }
+
+    override suspend fun incrementSessions(date: String) {
+        val existing = stats[date] ?: DailyStatEntity(date)
+        stats[date] = existing.copy(sessionsCount = existing.sessionsCount + 1)
+    }
+
+    override fun observeRecentDailyStats(days: Int): Flow<List<DailyStatEntity>> =
+        flowOf(stats.values.sortedByDescending { it.date }.take(days))
+
+    override suspend fun getAllDailyStats(): List<DailyStatEntity> =
+        stats.values.sortedByDescending { it.date }
+
+    override suspend fun clearAll() {
+        stats.clear()
+    }
+}
