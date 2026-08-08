@@ -15,9 +15,11 @@ class FakeWordRepository(
 ) : WordRepository {
     private val words = initialWords.toMutableList()
     private val learned = initialWords.associateTo(mutableMapOf()) { it.id to false }
+    private val saved = initialWords.associateTo(mutableMapOf()) { it.id to false }
 
     val markedLearned = mutableListOf<Long>()
     val markedStillLearning = mutableListOf<Long>()
+    val savedToLearn = mutableListOf<Long>()
     var definitionResult: NetworkResult<WordDefinitionCacheEntity> = NetworkResult.Error("not configured")
     var prefetchCallCount = 0
         private set
@@ -26,10 +28,15 @@ class FakeWordRepository(
     private val totalCountFlow = MutableStateFlow(words.size)
 
     override suspend fun getRandomUnlearnedWords(limit: Int): List<WordEntity> =
-        words.filter { learned[it.id] != true }.take(limit)
+        words.filter { learned[it.id] != true && saved[it.id] != true }.take(limit)
+
+    override suspend fun getRandomWords(limit: Int): List<WordEntity> = words.take(limit)
 
     override suspend fun getUnlearnedWordsForTopic(topicId: Long, limit: Int): List<WordEntity> =
         words.filter { it.topicId == topicId && learned[it.id] != true }.take(limit)
+
+    override suspend fun getSavedWordsForTopic(topicId: Long, limit: Int): List<WordEntity> =
+        words.filter { it.topicId == topicId && saved[it.id] == true && learned[it.id] != true }.take(limit)
 
     override fun observeLearnedCount(): Flow<Int> = learnedCountFlow
 
@@ -53,8 +60,16 @@ class FakeWordRepository(
         return flowOf(progress)
     }
 
+    override suspend fun saveWordToLearn(word: WordEntity) {
+        saved[word.id] = true
+        learned[word.id] = false
+        savedToLearn.add(word.id)
+        learnedCountFlow.value = learned.values.count { it }
+    }
+
     override suspend fun markWordLearned(word: WordEntity) {
         learned[word.id] = true
+        saved[word.id] = false
         markedLearned.add(word.id)
         learnedCountFlow.value = learned.values.count { it }
     }
@@ -73,6 +88,7 @@ class FakeWordRepository(
 
     override suspend fun resetAllProgress() {
         learned.keys.forEach { learned[it] = false }
+        saved.keys.forEach { saved[it] = false }
         learnedCountFlow.value = 0
     }
 }

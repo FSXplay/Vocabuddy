@@ -188,6 +188,70 @@ class WordRepositoryTest {
     }
 
     @Test
+    fun `saveWordToLearn marks the word saved, unlearned, and due immediately`() = runTest {
+        repository.saveWordToLearn(words[0])
+
+        val updated = requireNotNull(progressDao.getForWord(1))
+        assertEquals(true, updated.savedToLearn)
+        assertEquals(false, updated.isLearned)
+        assertNull(updated.nextReviewAt)
+    }
+
+    @Test
+    fun `markWordLearned clears the saved flag`() = runTest {
+        repository.saveWordToLearn(words[0])
+        repository.markWordLearned(words[0])
+
+        val updated = requireNotNull(progressDao.getForWord(1))
+        assertEquals(false, updated.savedToLearn)
+        assertEquals(true, updated.isLearned)
+    }
+
+    @Test
+    fun `getRandomUnlearnedWords excludes saved words`() = runTest {
+        repository.saveWordToLearn(words[0])
+
+        val result = repository.getRandomUnlearnedWords(10)
+
+        assertEquals(setOf(3L), result.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `getRandomWords returns words regardless of state`() = runTest {
+        val result = repository.getRandomWords(10)
+
+        assertEquals(setOf(1L, 2L, 3L), result.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `getSavedWordsForTopic returns only saved words in the topic`() = runTest {
+        repository.saveWordToLearn(words[0])
+
+        val result = repository.getSavedWordsForTopic(topicId = 1, limit = 10)
+
+        assertEquals(listOf(1L), result.map { it.id })
+    }
+
+    @Test
+    fun `getSavedWordsForTopic excludes words saved in another topic`() = runTest {
+        repository.saveWordToLearn(words[2])
+
+        val result = repository.getSavedWordsForTopic(topicId = 1, limit = 10)
+
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun `getSavedWordsForTopic excludes saved words that have been learned`() = runTest {
+        repository.saveWordToLearn(words[0])
+        repository.markWordLearned(words[0])
+
+        val result = repository.getSavedWordsForTopic(topicId = 1, limit = 10)
+
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
     fun `getRandomUnlearnedWords excludes a dormant word whose review date is still in the future`() = runTest {
         progress[2L] = WordProgressEntity(
             wordId = 2, isLearned = true, nextReviewAt = System.currentTimeMillis() + ONE_DAY_MS

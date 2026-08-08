@@ -23,10 +23,7 @@ fun VocabuddyNavGraph(
         modifier = modifier
     ) {
         composable<Destination.Home> {
-            HomeScreen(
-                onNavigateToLearning = { navController.navigate(Destination.LearningTopics) },
-                onNavigateToStatistics = { navController.navigate(Destination.Statistics) }
-            )
+            HomeScreen()
         }
         composable<Destination.LearningTopics> {
             TopicSelectScreen(

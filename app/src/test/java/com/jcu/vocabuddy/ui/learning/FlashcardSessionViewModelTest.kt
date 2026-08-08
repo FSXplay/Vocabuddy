@@ -41,6 +41,10 @@ class FlashcardSessionViewModelTest {
     private fun savedStateHandle(topicId: Long = 5L, topicName: String = "Travel") =
         SavedStateHandle(mapOf("topicId" to topicId, "topicName" to topicName))
 
+    private suspend fun FakeWordRepository.saveAll() {
+        words.forEach { saveWordToLearn(it) }
+    }
+
     @Test
     fun `starts a session sized from preferences and preloads the first definition`() = runTest {
         val wordRepository = FakeWordRepository(words).apply {
@@ -51,6 +55,7 @@ class FlashcardSessionViewModelTest {
                 )
             )
         }
+        wordRepository.saveAll()
         val preferencesRepository = FakePreferencesRepository(UserPreferences(sessionSize = 2))
 
         val viewModel = FlashcardSessionViewModel(
@@ -69,6 +74,7 @@ class FlashcardSessionViewModelTest {
         val wordRepository = FakeWordRepository(words).apply {
             definitionResult = NetworkResult.Error("offline")
         }
+        wordRepository.saveAll()
         val statsRepository = FakeStatsRepository()
         val preferencesRepository = FakePreferencesRepository(UserPreferences(sessionSize = 2))
 
@@ -96,6 +102,7 @@ class FlashcardSessionViewModelTest {
         val wordRepository = FakeWordRepository(words).apply {
             definitionResult = NetworkResult.Error("No internet connection")
         }
+        wordRepository.saveAll()
         val viewModel = FlashcardSessionViewModel(
             savedStateHandle(), wordRepository, FakeStatsRepository(), FakePreferencesRepository(UserPreferences(sessionSize = 2))
         )

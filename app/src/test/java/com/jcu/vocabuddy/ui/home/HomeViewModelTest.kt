@@ -34,35 +34,34 @@ class HomeViewModelTest {
         assertEquals(3, state.queue.size)
         assertEquals(words[0], state.currentWord)
         assertTrue(!state.isLoading)
-        assertTrue(!state.isQueueEmpty)
     }
 
     @Test
-    fun `onGotIt marks the current word learned and advances the queue`() = runTest {
+    fun `onSaveToLearn adds the current word to the flashcard sets and advances the queue`() = runTest {
         val repository = FakeWordRepository(words)
         val viewModel = HomeViewModel(repository)
         advanceUntilIdle()
 
-        viewModel.onGotIt()
+        viewModel.onSaveToLearn()
         advanceUntilIdle()
 
-        assertEquals(listOf(1L), repository.markedLearned)
+        assertEquals(listOf(1L), repository.savedToLearn)
         assertEquals(words[1], viewModel.uiState.value.currentWord)
-        assertEquals(1, viewModel.uiState.value.learnedCount)
+        assertEquals(0, viewModel.uiState.value.learnedCount)
     }
 
     @Test
-    fun `onStillLearning does not mark the word learned but advances the queue`() = runTest {
+    fun `onSkip advances the queue without marking the word`() = runTest {
         val repository = FakeWordRepository(words)
         val viewModel = HomeViewModel(repository)
         advanceUntilIdle()
 
-        viewModel.onStillLearning()
+        viewModel.onSkip()
         advanceUntilIdle()
 
-        assertEquals(listOf(1L), repository.markedStillLearning)
+        assertEquals(words[1], viewModel.uiState.value.currentWord)
+        assertTrue(repository.savedToLearn.isEmpty())
         assertTrue(repository.markedLearned.isEmpty())
-        assertEquals(words[1], viewModel.uiState.value.currentWord)
     }
 
     @Test
@@ -72,21 +71,35 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         repeat(3) {
-            viewModel.onGotIt()
+            viewModel.onSkip()
             advanceUntilIdle()
         }
 
-        assertTrue(viewModel.uiState.value.isQueueEmpty)
-        assertEquals(3, viewModel.uiState.value.learnedCount)
+        assertTrue(viewModel.uiState.value.queue.isNotEmpty())
+        assertEquals(0, viewModel.uiState.value.learnedCount)
     }
 
     @Test
-    fun `empty word pool surfaces the empty state`() = runTest {
+    fun `fallback shows a random word when every word is saved`() = runTest {
+        val repository = FakeWordRepository(words)
+        val viewModel = HomeViewModel(repository)
+        advanceUntilIdle()
+
+        repeat(3) {
+            viewModel.onSaveToLearn()
+            advanceUntilIdle()
+        }
+
+        assertEquals(3, viewModel.uiState.value.queue.size)
+    }
+
+    @Test
+    fun `empty word pool leaves the queue empty without loading`() = runTest {
         val repository = FakeWordRepository(emptyList())
         val viewModel = HomeViewModel(repository)
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.isQueueEmpty)
+        assertTrue(viewModel.uiState.value.queue.isEmpty())
         assertTrue(!viewModel.uiState.value.isLoading)
     }
 }

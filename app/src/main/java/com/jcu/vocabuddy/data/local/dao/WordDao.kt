@@ -15,12 +15,26 @@ interface WordDao {
         """
         SELECT word.* FROM words AS word
         INNER JOIN word_progress AS progress ON word.id = progress.wordId
-        WHERE progress.isLearned = 0 OR progress.nextReviewAt <= :now
+        WHERE (progress.isLearned = 0 OR progress.nextReviewAt <= :now) AND progress.savedToLearn = 0
         ORDER BY RANDOM()
         LIMIT :limit
         """
     )
     suspend fun getRandomUnlearnedWords(now: Long, limit: Int): List<WordEntity>
+
+    @Query("SELECT * FROM words ORDER BY RANDOM() LIMIT :limit")
+    suspend fun getRandomWords(limit: Int): List<WordEntity>
+
+    @Query(
+        """
+        SELECT word.* FROM words AS word
+        INNER JOIN word_progress AS progress ON word.id = progress.wordId
+        WHERE progress.savedToLearn = 1 AND (progress.isLearned = 0 OR progress.nextReviewAt <= :now) AND word.topicId = :topicId
+        ORDER BY RANDOM()
+        LIMIT :limit
+        """
+    )
+    suspend fun getSavedWordsForTopic(topicId: Long, now: Long, limit: Int): List<WordEntity>
 
     @Query(
         """

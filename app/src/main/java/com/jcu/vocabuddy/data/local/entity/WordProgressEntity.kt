@@ -21,6 +21,7 @@ data class WordProgressEntity(
     @PrimaryKey
     val wordId: Long,
     val isLearned: Boolean = false,
+    val savedToLearn: Boolean = false,
     val timesShown: Int = 0,
     val timesCorrect: Int = 0,
     val lastReviewedAt: Long? = null,

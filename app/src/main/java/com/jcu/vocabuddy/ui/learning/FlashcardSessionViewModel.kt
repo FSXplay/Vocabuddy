@@ -40,7 +40,7 @@ class FlashcardSessionViewModel @Inject constructor(
     private fun startSession() {
         viewModelScope.launch {
             val sessionSize = preferencesRepository.userPreferences.first().sessionSize
-            val words = wordRepository.getUnlearnedWordsForTopic(args.topicId, sessionSize)
+            val words = wordRepository.getSavedWordsForTopic(args.topicId, sessionSize)
             _uiState.update { it.copy(cards = words, isPrefetching = words.isNotEmpty()) }
 
             if (words.isNotEmpty()) {

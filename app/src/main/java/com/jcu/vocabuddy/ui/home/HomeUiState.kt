@@ -6,8 +6,7 @@ data class HomeUiState(
     val queue: List<WordEntity> = emptyList(),
     val learnedCount: Int = 0,
     val totalCount: Int = 0,
-    val isLoading: Boolean = true,
-    val isQueueEmpty: Boolean = false
+    val isLoading: Boolean = true
 ) {
     val currentWord: WordEntity? get() = queue.firstOrNull()
 }

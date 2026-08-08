@@ -9,13 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,14 +26,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.jcu.vocabuddy.ui.components.EmptyState
 import com.jcu.vocabuddy.ui.components.LoadingIndicator
 import com.jcu.vocabuddy.ui.home.components.SwipeableWordCard
 
 @Composable
 fun HomeScreen(
-    onNavigateToLearning: () -> Unit,
-    onNavigateToStatistics: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -66,18 +62,13 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                when {
-                    uiState.isLoading -> LoadingIndicator()
-                    uiState.isQueueEmpty -> EmptyState(
-                        title = "You're all caught up!",
-                        subtitle = "Words you've learned take a 30-day break before " +
-                            "coming back for review. Head to Learning to explore more " +
-                            "topics, or reset your progress in Settings to see words sooner."
-                    )
-                    else -> SwipeableWordCard(
+                if (uiState.isLoading) {
+                    LoadingIndicator()
+                } else {
+                    SwipeableWordCard(
                         word = uiState.currentWord,
-                        onSwipeRight = viewModel::onStillLearning,
-                        onSwipeLeft = viewModel::onGotIt,
+                        onSwipeRight = viewModel::onSaveToLearn,
+                        onSwipeLeft = viewModel::onSkip,
                         modifier = Modifier
                             .fillMaxWidth(0.85f)
                             .aspectRatio(0.75f)
@@ -85,24 +76,24 @@ fun HomeScreen(
                 }
             }
 
-            if (!uiState.isQueueEmpty) {
+            if (uiState.currentWord != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     Button(
-                        onClick = viewModel::onStillLearning,
-                        modifier = Modifier.semantics { contentDescription = "Still learning this word" }
+                        onClick = viewModel::onSkip,
+                        modifier = Modifier.semantics { contentDescription = "Skip this word" }
                     ) {
                         Icon(Icons.Default.Close, contentDescription = null)
-                        Text(text = "  Still learning")
+                        Text(text = "  Skip")
                     }
                     Button(
-                        onClick = viewModel::onGotIt,
-                        modifier = Modifier.semantics { contentDescription = "Got it, mark word as learned" }
+                        onClick = viewModel::onSaveToLearn,
+                        modifier = Modifier.semantics { contentDescription = "Add to my flashcard sets" }
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = null)
-                        Text(text = "  Got it")
+                        Icon(Icons.Default.Favorite, contentDescription = null)
+                        Text(text = "  Learn later")
                     }
                 }
             }

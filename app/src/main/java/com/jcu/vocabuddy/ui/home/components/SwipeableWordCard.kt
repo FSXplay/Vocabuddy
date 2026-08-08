@@ -28,8 +28,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * A card the user can drag horizontally to mark a word as still-learning (right) or
- * learned (left). Purely decorative/gestural: the same outcome is always reachable via
+ * A card the user can drag horizontally to save a word for learning (right) or
+ * skip it (left). Purely decorative/gestural: the same outcome is always reachable via
  * the labeled buttons in HomeScreen for users who can't perform the drag gesture.
  */
 @Composable

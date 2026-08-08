@@ -35,11 +35,18 @@ class FakeWordDao(
         return !p.isLearned || (p.nextReviewAt != null && p.nextReviewAt <= now)
     }
 
+    private fun isSaved(wordId: Long): Boolean = progress[wordId]?.savedToLearn == true
+
     override suspend fun getRandomUnlearnedWords(now: Long, limit: Int): List<WordEntity> =
-        words.filter { isDue(it.id, now) }.take(limit)
+        words.filter { isDue(it.id, now) && !isSaved(it.id) }.take(limit)
+
+    override suspend fun getRandomWords(limit: Int): List<WordEntity> = words.take(limit)
 
     override suspend fun getUnlearnedWordsForTopic(topicId: Long, now: Long, limit: Int): List<WordEntity> =
         words.filter { it.topicId == topicId && isDue(it.id, now) }.take(limit)
+
+    override suspend fun getSavedWordsForTopic(topicId: Long, now: Long, limit: Int): List<WordEntity> =
+        words.filter { it.topicId == topicId && isSaved(it.id) && isDue(it.id, now) }.take(limit)
 
     override suspend fun getWordsForTopic(topicId: Long): List<WordEntity> =
         words.filter { it.topicId == topicId }
@@ -96,7 +103,7 @@ class FakeWordProgressDao(
 
     override suspend fun resetAllProgress() {
         progress.replaceAll { _, value ->
-            value.copy(isLearned = false, timesShown = 0, timesCorrect = 0, lastReviewedAt = null, nextReviewAt = null)
+            value.copy(isLearned = false, savedToLearn = false, timesShown = 0, timesCorrect = 0, lastReviewedAt = null, nextReviewAt = null)
         }
     }
 }

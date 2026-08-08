@@ -28,12 +28,15 @@ private const val DORMANT_INTERVAL_MS = 30L * 24 * 60 * 60 * 1000
 
 interface WordRepository {
     suspend fun getRandomUnlearnedWords(limit: Int): List<WordEntity>
+    suspend fun getRandomWords(limit: Int): List<WordEntity>
     suspend fun getUnlearnedWordsForTopic(topicId: Long, limit: Int): List<WordEntity>
+    suspend fun getSavedWordsForTopic(topicId: Long, limit: Int): List<WordEntity>
     fun observeLearnedCount(): Flow<Int>
     fun observeTotalCount(): Flow<Int>
     fun observeLearnedCountForTopic(topicId: Long): Flow<Int>
     fun observeTotalCountForTopic(topicId: Long): Flow<Int>
     fun observeProgressForTopics(topics: List<TopicEntity>): Flow<List<TopicProgress>>
+    suspend fun saveWordToLearn(word: WordEntity)
     suspend fun markWordLearned(word: WordEntity)
     suspend fun markWordStillLearning(word: WordEntity)
     suspend fun getDefinition(word: WordEntity): NetworkResult<WordDefinitionCacheEntity>
@@ -54,8 +57,14 @@ class WordRepositoryImpl @Inject constructor(
     override suspend fun getRandomUnlearnedWords(limit: Int): List<WordEntity> =
         wordDao.getRandomUnlearnedWords(now = System.currentTimeMillis(), limit = limit)
 
+    override suspend fun getRandomWords(limit: Int): List<WordEntity> =
+        wordDao.getRandomWords(limit)
+
     override suspend fun getUnlearnedWordsForTopic(topicId: Long, limit: Int): List<WordEntity> =
         wordDao.getUnlearnedWordsForTopic(topicId, now = System.currentTimeMillis(), limit = limit)
+
+    override suspend fun getSavedWordsForTopic(topicId: Long, limit: Int): List<WordEntity> =
+        wordDao.getSavedWordsForTopic(topicId, now = System.currentTimeMillis(), limit = limit)
 
     override fun observeLearnedCount(): Flow<Int> = wordProgressDao.observeLearnedCount()
 
@@ -88,6 +97,23 @@ class WordRepositoryImpl @Inject constructor(
         ) { it.toList() }
     }
 
+    /** Home right-swipe: the user is interested in this word, so it joins the flashcard review sets and leaves the home feed. */
+    override suspend fun saveWordToLearn(word: WordEntity) {
+        database.withTransaction {
+            assignTopicIfUnassigned(word)
+            val existing = wordProgressDao.getForWord(word.id) ?: return@withTransaction
+            wordProgressDao.update(
+                existing.copy(
+                    savedToLearn = true,
+                    isLearned = false,
+                    timesShown = existing.timesShown + 1,
+                    lastReviewedAt = System.currentTimeMillis(),
+                    nextReviewAt = null
+                )
+            )
+        }
+    }
+
     /** Marks a word learned, schedules it to resurface in 30 days, and bumps today's daily aggregate atomically. */
     override suspend fun markWordLearned(word: WordEntity) {
         database.withTransaction {
@@ -97,6 +123,7 @@ class WordRepositoryImpl @Inject constructor(
             wordProgressDao.update(
                 existing.copy(
                     isLearned = true,
+                    savedToLearn = false,
                     timesShown = existing.timesShown + 1,
                     timesCorrect = existing.timesCorrect + 1,
                     lastReviewedAt = now,
