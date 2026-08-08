@@ -2,25 +2,34 @@ package com.jcu.vocabuddy.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -41,61 +50,100 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = 20.dp)
         ) {
-            Text(text = "Vocabuddy", style = MaterialTheme.typography.headlineSmall)
-
-            val progress = if (uiState.totalCount > 0) {
-                uiState.learnedCount / uiState.totalCount.toFloat()
-            } else 0f
-            Text(
-                text = "${uiState.learnedCount} / ${uiState.totalCount} words learned",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 12.dp)
-            )
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-            )
+            HomeHeader(learnedCount = uiState.learnedCount, totalCount = uiState.totalCount)
 
             Box(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
                 contentAlignment = Alignment.Center
             ) {
                 if (uiState.isLoading) {
                     LoadingIndicator()
                 } else {
-                    SwipeableWordCard(
-                        word = uiState.currentWord,
-                        onSwipeRight = viewModel::onSaveToLearn,
-                        onSwipeLeft = viewModel::onSkip,
-                        modifier = Modifier
-                            .fillMaxWidth(0.85f)
-                            .aspectRatio(0.75f)
-                    )
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxSize().padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val cardWidth = minOf(maxWidth, maxHeight * 1.15f)
+                        SwipeableWordCard(
+                            word = uiState.currentWord,
+                            onSwipeRight = viewModel::onSaveToLearn,
+                            onSwipeLeft = viewModel::onSkip,
+                            modifier = Modifier.size(width = cardWidth, height = maxHeight)
+                        )
+                    }
                 }
             }
 
             if (uiState.currentWord != null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
+                    OutlinedButton(
                         onClick = viewModel::onSkip,
-                        modifier = Modifier.semantics { contentDescription = "Skip this word" }
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = "Skip this word" },
+                        shape = MaterialTheme.shapes.large
                     ) {
                         Icon(Icons.Default.Close, contentDescription = null)
-                        Text(text = "  Skip")
+                        Spacer(Modifier.width(8.dp))
+                        Text("Skip")
                     }
                     Button(
                         onClick = viewModel::onSaveToLearn,
-                        modifier = Modifier.semantics { contentDescription = "Add to my flashcard sets" }
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = "Add to my flashcard sets" },
+                        shape = MaterialTheme.shapes.large,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
                     ) {
                         Icon(Icons.Default.Favorite, contentDescription = null)
-                        Text(text = "  Learn later")
+                        Spacer(Modifier.width(8.dp))
+                        Text("Learn later")
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeHeader(learnedCount: Int, totalCount: Int) {
+    val progress = if (totalCount > 0) learnedCount / totalCount.toFloat() else 0f
+
+    Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .semantics { contentDescription = "Vocabuddy" },
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.primaryContainer,
+                    strokeWidth = 4.dp
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Column(modifier = Modifier.padding(start = 12.dp)) {
+                Text(text = "Vocabuddy", style = MaterialTheme.typography.titleLarge)
             }
         }
     }
