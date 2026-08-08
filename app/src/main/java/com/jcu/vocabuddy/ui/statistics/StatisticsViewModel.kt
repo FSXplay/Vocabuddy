@@ -47,7 +47,7 @@ class StatisticsViewModel @Inject constructor(
                 StatisticsUiState(
                     learnedCount = learned,
                     totalCount = total,
-                    topicProgress = topics,
+                    topicProgress = topics.filter { it.savedCount > 0 },
                     currentStreak = streak.current,
                     longestStreak = streak.longest,
                     recentSessions = sessions,

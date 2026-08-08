@@ -95,17 +95,10 @@ private fun OverallProgressCard(uiState: StatisticsUiState) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = "Overall progress", style = MaterialTheme.typography.titleMedium)
-            val progress = if (uiState.totalCount > 0) {
-                uiState.learnedCount / uiState.totalCount.toFloat()
-            } else 0f
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-            )
             Text(
-                text = "${uiState.learnedCount} / ${uiState.totalCount} words learned",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 4.dp)
+                text = "${uiState.learnedCount} words learned",
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(top = 8.dp)
             )
         }
     }
@@ -136,10 +129,16 @@ private fun StreakStat(label: String, value: String) {
 private fun TopicProgressRow(topic: TopicProgress) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Text(text = topic.name, style = MaterialTheme.typography.bodyMedium)
-        val progress = if (topic.totalCount > 0) topic.learnedCount / topic.totalCount.toFloat() else 0f
+        Text(
+            text = "${topic.savedCount} words to review",
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+        val setTotal = topic.savedCount + topic.learnedCount
+        val progress = if (setTotal > 0) topic.learnedCount / setTotal.toFloat() else 0f
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         Text(
-            text = "${topic.learnedCount} / ${topic.totalCount}",
+            text = "${topic.learnedCount} / $setTotal learned",
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(top = 2.dp)
         )

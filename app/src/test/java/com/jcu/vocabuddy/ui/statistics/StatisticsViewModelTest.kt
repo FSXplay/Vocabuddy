@@ -14,6 +14,7 @@ import com.jcu.vocabuddy.fakes.FakeWordRepository
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
@@ -41,11 +42,12 @@ class StatisticsViewModelTest {
             initialDailyStats = listOf(DailyStatEntity(yesterday, 2, 1), DailyStatEntity(today, 2, 1)),
             initialSessions = listOf(session)
         )
+        val wordRepository = FakeWordRepository(words).apply { saveWordToLearn(words[0]) }
 
         val viewModel = StatisticsViewModel(
             statsRepository,
             FakeTopicRepository(topics),
-            FakeWordRepository(words)
+            wordRepository
         )
         advanceUntilIdle()
 
@@ -56,5 +58,21 @@ class StatisticsViewModelTest {
         assertEquals(2, state.longestStreak)
         assertEquals(listOf(session), state.recentSessions)
         assertEquals(1, state.topicProgress.size)
+        assertEquals(1, state.topicProgress.first().savedCount)
+    }
+
+    @Test
+    fun `topics with no saved words are excluded from topic progress`() = runTest {
+        val topics = listOf(TopicEntity(id = 1, slug = "travel", name = "Travel", description = "d", iconKey = "flight"))
+        val words = listOf(WordEntity(id = 1, topicId = 1, term = "itinerary", fallbackExample = null))
+
+        val viewModel = StatisticsViewModel(
+            FakeStatsRepository(),
+            FakeTopicRepository(topics),
+            FakeWordRepository(words)
+        )
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.topicProgress.isEmpty())
     }
 }
