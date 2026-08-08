@@ -35,6 +35,7 @@ interface WordRepository {
     fun observeTotalCount(): Flow<Int>
     fun observeLearnedCountForTopic(topicId: Long): Flow<Int>
     fun observeTotalCountForTopic(topicId: Long): Flow<Int>
+    fun observeSavedCountForTopic(topicId: Long): Flow<Int>
     fun observeProgressForTopics(topics: List<TopicEntity>): Flow<List<TopicProgress>>
     suspend fun saveWordToLearn(word: WordEntity)
     suspend fun markWordLearned(word: WordEntity)
@@ -76,21 +77,26 @@ class WordRepositoryImpl @Inject constructor(
     override fun observeTotalCountForTopic(topicId: Long): Flow<Int> =
         wordProgressDao.observeTotalCountForTopic(topicId)
 
-    /** Reactive learned/total word counts per topic, used by both the topic list and Statistics screen. */
+    override fun observeSavedCountForTopic(topicId: Long): Flow<Int> =
+        wordProgressDao.observeSavedCountForTopic(topicId)
+
+    /** Reactive learned/total/saved word counts per topic, used by the topic list and Statistics screen. */
     override fun observeProgressForTopics(topics: List<TopicEntity>): Flow<List<TopicProgress>> {
         if (topics.isEmpty()) return flowOf(emptyList())
         return combine(
             topics.map { topic ->
                 combine(
                     observeLearnedCountForTopic(topic.id),
-                    observeTotalCountForTopic(topic.id)
-                ) { learned, total ->
+                    observeTotalCountForTopic(topic.id),
+                    observeSavedCountForTopic(topic.id)
+                ) { learned, total, saved ->
                     TopicProgress(
                         topicId = topic.id,
                         name = topic.name,
                         description = topic.description,
                         learnedCount = learned,
-                        totalCount = total
+                        totalCount = total,
+                        savedCount = saved
                     )
                 }
             }

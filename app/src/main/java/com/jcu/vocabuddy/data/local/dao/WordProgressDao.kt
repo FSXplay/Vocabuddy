@@ -38,6 +38,15 @@ interface WordProgressDao {
         """
         SELECT COUNT(*) FROM word_progress AS progress
         INNER JOIN words AS word ON word.id = progress.wordId
+        WHERE word.topicId = :topicId AND progress.savedToLearn = 1
+        """
+    )
+    fun observeSavedCountForTopic(topicId: Long): Flow<Int>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM word_progress AS progress
+        INNER JOIN words AS word ON word.id = progress.wordId
         WHERE word.topicId = :topicId
         """
     )

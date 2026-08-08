@@ -26,6 +26,8 @@ class FakeWordRepository(
 
     private val learnedCountFlow = MutableStateFlow(learned.values.count { it })
     private val totalCountFlow = MutableStateFlow(words.size)
+    private val topicsProgressFlow = MutableStateFlow<List<TopicProgress>>(emptyList())
+    private var observedTopics: List<TopicEntity> = emptyList()
 
     override suspend fun getRandomUnlearnedWords(limit: Int): List<WordEntity> =
         words.filter { learned[it.id] != true && saved[it.id] != true }.take(limit)
@@ -46,18 +48,26 @@ class FakeWordRepository(
 
     override fun observeTotalCountForTopic(topicId: Long): Flow<Int> = flowOf(0)
 
+    override fun observeSavedCountForTopic(topicId: Long): Flow<Int> = flowOf(0)
+
     override fun observeProgressForTopics(topics: List<TopicEntity>): Flow<List<TopicProgress>> {
-        val progress = topics.map { topic ->
+        observedTopics = topics
+        emitTopicProgress()
+        return topicsProgressFlow
+    }
+
+    private fun emitTopicProgress() {
+        topicsProgressFlow.value = observedTopics.map { topic ->
             val topicWords = words.filter { it.topicId == topic.id }
             TopicProgress(
                 topicId = topic.id,
                 name = topic.name,
                 description = topic.description,
                 learnedCount = topicWords.count { learned[it.id] == true },
-                totalCount = topicWords.size
+                totalCount = topicWords.size,
+                savedCount = topicWords.count { saved[it.id] == true }
             )
         }
-        return flowOf(progress)
     }
 
     override suspend fun saveWordToLearn(word: WordEntity) {
@@ -65,6 +75,7 @@ class FakeWordRepository(
         learned[word.id] = false
         savedToLearn.add(word.id)
         learnedCountFlow.value = learned.values.count { it }
+        emitTopicProgress()
     }
 
     override suspend fun markWordLearned(word: WordEntity) {
@@ -72,12 +83,14 @@ class FakeWordRepository(
         saved[word.id] = false
         markedLearned.add(word.id)
         learnedCountFlow.value = learned.values.count { it }
+        emitTopicProgress()
     }
 
     override suspend fun markWordStillLearning(word: WordEntity) {
         markedStillLearning.add(word.id)
         learned[word.id] = false
         learnedCountFlow.value = learned.values.count { it }
+        emitTopicProgress()
     }
 
     override suspend fun getDefinition(word: WordEntity): NetworkResult<WordDefinitionCacheEntity> = definitionResult
@@ -90,5 +103,6 @@ class FakeWordRepository(
         learned.keys.forEach { learned[it] = false }
         saved.keys.forEach { saved[it] = false }
         learnedCountFlow.value = 0
+        emitTopicProgress()
     }
 }

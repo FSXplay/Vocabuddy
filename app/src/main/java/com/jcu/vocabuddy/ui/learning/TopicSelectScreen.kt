@@ -42,8 +42,8 @@ fun TopicSelectScreen(
         when {
             uiState.isLoading -> LoadingIndicator(modifier = Modifier.padding(padding))
             uiState.topics.isEmpty() -> EmptyState(
-                title = "No topics yet",
-                subtitle = "Topics will appear here once the app finishes setting up.",
+                title = "No flashcard sets yet",
+                subtitle = "Swipe right on words in the Home tab to build your flashcard sets.",
                 modifier = Modifier.padding(padding)
             )
             else -> LazyColumn(
@@ -67,13 +67,19 @@ private fun TopicCard(topic: TopicProgress, onClick: () -> Unit) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = topic.name, style = MaterialTheme.typography.titleMedium)
             Text(text = topic.description, style = MaterialTheme.typography.bodyMedium)
-            val progress = if (topic.totalCount > 0) topic.learnedCount / topic.totalCount.toFloat() else 0f
+            Text(
+                text = "${topic.savedCount} words to review",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            val setTotal = topic.savedCount + topic.learnedCount
+            val progress = if (setTotal > 0) topic.learnedCount / setTotal.toFloat() else 0f
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
             )
             Text(
-                text = "${topic.learnedCount} / ${topic.totalCount} learned",
+                text = "${topic.learnedCount} / $setTotal learned",
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(top = 4.dp)
             )

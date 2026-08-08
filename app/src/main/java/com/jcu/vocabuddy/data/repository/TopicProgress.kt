@@ -5,5 +5,6 @@ data class TopicProgress(
     val name: String,
     val description: String,
     val learnedCount: Int,
-    val totalCount: Int
+    val totalCount: Int,
+    val savedCount: Int = 0
 )

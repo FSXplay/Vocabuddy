@@ -97,6 +97,8 @@ class FakeWordProgressDao(
 
     override fun observeTotalCountForTopic(topicId: Long): Flow<Int> = flowOf(0)
 
+    override fun observeSavedCountForTopic(topicId: Long): Flow<Int> = flowOf(0)
+
     override suspend fun clearAll() {
         progress.clear()
     }

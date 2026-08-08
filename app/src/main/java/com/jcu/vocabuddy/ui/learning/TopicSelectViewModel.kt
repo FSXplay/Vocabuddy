@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -28,6 +29,7 @@ class TopicSelectViewModel @Inject constructor(
         viewModelScope.launch {
             topicRepository.observeTopics()
                 .flatMapLatest(wordRepository::observeProgressForTopics)
+                .map { topics -> topics.filter { it.savedCount > 0 } }
                 .collect { topics -> _uiState.update { it.copy(topics = topics, isLoading = false) } }
         }
     }
