@@ -55,4 +55,10 @@ interface WordDao {
 
     @Query("UPDATE words SET topicId = :topicId WHERE id = :wordId")
     suspend fun assignTopic(wordId: Long, topicId: Long)
+
+    @Query("SELECT * FROM words WHERE LOWER(term) = LOWER(:term) LIMIT 1")
+    suspend fun getWordByTerm(term: String): WordEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertWord(word: WordEntity): Long
 }

@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import retrofit2.HttpException
 import java.io.IOException
+import com.jcu.vocabuddy.data.remote.dto.DictionaryEntryDto
+import com.jcu.vocabuddy.data.local.entity.WordProgressEntity
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,6 +45,9 @@ interface WordRepository {
     suspend fun getDefinition(word: WordEntity): NetworkResult<WordDefinitionCacheEntity>
     suspend fun prefetchDefinitions(words: List<WordEntity>)
     suspend fun resetAllProgress()
+    suspend fun getWordByTerm(term: String): WordEntity?
+    suspend fun searchOnline(term: String): NetworkResult<List<DictionaryEntryDto>>
+    suspend fun addCustomWordWithDefinition(term: String, topicId: Long, entries: List<DictionaryEntryDto>, saveToLearn: Boolean = true): WordEntity
 }
 
 @Singleton
@@ -187,5 +192,82 @@ class WordRepositoryImpl @Inject constructor(
 
     override suspend fun resetAllProgress() {
         wordProgressDao.resetAllProgress()
+    }
+
+    override suspend fun getWordByTerm(term: String): WordEntity? =
+        wordDao.getWordByTerm(term)
+
+    override suspend fun searchOnline(term: String): NetworkResult<List<DictionaryEntryDto>> {
+        return try {
+            val response = apiService.getDefinition(term)
+            NetworkResult.Success(response)
+        } catch (e: IOException) {
+            NetworkResult.Error(e.message ?: "No internet connection")
+        } catch (e: HttpException) {
+            NetworkResult.Error(e.message ?: "Server error")
+        }
+    }
+
+    override suspend fun addCustomWordWithDefinition(
+        term: String,
+        topicId: Long,
+        entries: List<DictionaryEntryDto>,
+        saveToLearn: Boolean
+    ): WordEntity = database.withTransaction {
+        val existing = wordDao.getWordByTerm(term)
+        if (existing != null) {
+            if (existing.topicId != topicId) {
+                wordDao.assignTopic(existing.id, topicId)
+            }
+            val progress = wordProgressDao.getForWord(existing.id)
+            if (progress != null) {
+                wordProgressDao.update(
+                    progress.copy(
+                        savedToLearn = saveToLearn || progress.savedToLearn,
+                        isLearned = if (saveToLearn) false else progress.isLearned
+                    )
+                )
+            } else {
+                wordProgressDao.insertAll(
+                    listOf(
+                        WordProgressEntity(
+                            wordId = existing.id,
+                            savedToLearn = saveToLearn
+                        )
+                    )
+                )
+            }
+            return@withTransaction existing.copy(topicId = topicId)
+        }
+
+        val entry = entries.firstOrNull()
+        val fallbackExample = entry?.meanings?.firstOrNull()?.definitions?.firstOrNull()?.example
+
+        val topic = topicDao.getTopicById(topicId)
+        val word = WordEntity(
+            topicId = topicId,
+            term = term.trim(),
+            fallbackExample = fallbackExample,
+            tag = topic?.slug ?: ""
+        )
+        val wordId = wordDao.insertWord(word)
+        val finalWordId = if (wordId == -1L) {
+            wordDao.getWordByTerm(term)?.id ?: throw IllegalStateException("Failed to insert word")
+        } else {
+            wordId
+        }
+
+        val progress = WordProgressEntity(
+            wordId = finalWordId,
+            savedToLearn = saveToLearn
+        )
+        wordProgressDao.insertAll(listOf(progress))
+
+        val cacheEntity = DictionaryDtoMapper.toCacheEntity(finalWordId, entries, System.currentTimeMillis())
+        if (cacheEntity != null) {
+            cacheDao.upsert(cacheEntity)
+        }
+
+        word.copy(id = finalWordId)
     }
 }

@@ -23,6 +23,7 @@ fun VocabuddyBottomBar(navController: NavHostController) {
                 when (item.destination) {
                     is Destination.Home -> it.hasRoute<Destination.Home>()
                     is Destination.LearningTopics -> it.hasRoute<Destination.LearningTopics>()
+                    is Destination.Search -> it.hasRoute<Destination.Search>()
                     is Destination.Statistics -> it.hasRoute<Destination.Statistics>()
                     is Destination.Settings -> it.hasRoute<Destination.Settings>()
                     is Destination.LearningSession -> false
