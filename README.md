@@ -97,7 +97,3 @@ app/src/main/java/com/jcu/vocabuddy/
 │   └── components/              # Shared composables
 └── util/                        # Helpers (audio playback, date utils)
 ```
-
-## License
-
-Add your license here.
