@@ -14,4 +14,18 @@ class FakeTopicRepository(
 
     override suspend fun getTopic(topicId: Long): TopicEntity? =
         topicsFlow.value.firstOrNull { it.id == topicId }
+
+    override suspend fun createTopic(name: String, description: String): Long {
+        val nextId = (topicsFlow.value.maxOfOrNull { it.id } ?: 0L) + 1
+        val slug = name.lowercase().trim().replace(Regex("[^a-z0-9]+"), "_")
+        val topic = TopicEntity(
+            id = nextId,
+            slug = slug,
+            name = name,
+            description = description,
+            iconKey = "school"
+        )
+        topicsFlow.value = topicsFlow.value + topic
+        return nextId
+    }
 }

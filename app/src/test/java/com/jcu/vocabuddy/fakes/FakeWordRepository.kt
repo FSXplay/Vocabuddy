@@ -6,6 +6,7 @@ import com.jcu.vocabuddy.data.local.entity.WordEntity
 import com.jcu.vocabuddy.data.remote.NetworkResult
 import com.jcu.vocabuddy.data.repository.TopicProgress
 import com.jcu.vocabuddy.data.repository.WordRepository
+import com.jcu.vocabuddy.data.remote.dto.DictionaryEntryDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -104,5 +105,54 @@ class FakeWordRepository(
         saved.keys.forEach { saved[it] = false }
         learnedCountFlow.value = 0
         emitTopicProgress()
+    }
+
+    override suspend fun getWordByTerm(term: String): WordEntity? =
+        words.find { it.term.equals(term, ignoreCase = true) }
+
+    override suspend fun searchOnline(term: String): NetworkResult<List<DictionaryEntryDto>> {
+        return NetworkResult.Success(
+            listOf(
+                DictionaryEntryDto(
+                    word = term,
+                    phonetic = "/$term/",
+                    phonetics = emptyList(),
+                    meanings = emptyList()
+                )
+            )
+        )
+    }
+
+    override suspend fun addCustomWordWithDefinition(
+        term: String,
+        topicId: Long,
+        entries: List<DictionaryEntryDto>,
+        saveToLearn: Boolean
+    ): WordEntity {
+        val existing = getWordByTerm(term)
+        if (existing != null) {
+            val updated = existing.copy(topicId = topicId)
+            val idx = words.indexOfFirst { it.id == existing.id }
+            if (idx != -1) words[idx] = updated
+            saved[existing.id] = saveToLearn
+            learned[existing.id] = false
+            emitTopicProgress()
+            return updated
+        }
+
+        val nextId = (words.maxOfOrNull { it.id } ?: 0L) + 1
+        val newWord = WordEntity(
+            id = nextId,
+            topicId = topicId,
+            term = term,
+            fallbackExample = null,
+            tag = ""
+        )
+        words.add(newWord)
+        saved[nextId] = saveToLearn
+        learned[nextId] = false
+        totalCountFlow.value = words.size
+        emitTopicProgress()
+        return newWord
     }
 }

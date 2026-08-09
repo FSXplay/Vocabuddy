@@ -57,6 +57,17 @@ class FakeWordDao(
         val index = words.indexOfFirst { it.id == wordId }
         if (index != -1) words[index] = words[index].copy(topicId = topicId)
     }
+
+    override suspend fun getWordByTerm(term: String): WordEntity? =
+        words.find { it.term.equals(term, ignoreCase = true) }
+
+    override suspend fun insertWord(word: WordEntity): Long {
+        val existing = getWordByTerm(word.term)
+        if (existing != null) return -1L
+        val withId = word.copy(id = nextId++)
+        words.add(withId)
+        return withId.id
+    }
 }
 
 class FakeTopicDao(

@@ -9,6 +9,7 @@ import androidx.navigation.toRoute
 import com.jcu.vocabuddy.ui.home.HomeScreen
 import com.jcu.vocabuddy.ui.learning.FlashcardSessionScreen
 import com.jcu.vocabuddy.ui.learning.TopicSelectScreen
+import com.jcu.vocabuddy.ui.search.SearchScreen
 import com.jcu.vocabuddy.ui.settings.SettingsScreen
 import com.jcu.vocabuddy.ui.statistics.StatisticsScreen
 
@@ -39,6 +40,9 @@ fun VocabuddyNavGraph(
                 topicName = args.topicName,
                 onSessionComplete = { navController.popBackStack() }
             )
+        }
+        composable<Destination.Search> {
+            SearchScreen()
         }
         composable<Destination.Statistics> {
             StatisticsScreen()
